@@ -1,0 +1,170 @@
+---
+import Base from "../../layouts/Base.astro";
+import FeatureGrid from "../../components/FeatureGrid.astro";
+import { getAllFeatures } from "../../lib/components";
+import { PLATFORM_HUBS, type PlatformHub } from "../../lib/platformHubs";
+import type { Feature } from "../../types";
+
+export async function getStaticPaths() {
+	const all = await getAllFeatures();
+	return PLATFORM_HUBS.map((hub) => {
+		const matched = all
+			.filter(hub.filter)
+			.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+		return {
+			params: { slug: hub.slug },
+			props: { hub, features: matched },
+		};
+	});
+}
+
+const { hub, features } = Astro.props as { hub: PlatformHub; features: Feature[] };
+const siteBase = Astro.site?.toString().replace(/\/$/, "") ?? "https://uncannyuse.com";
+
+const jsonLd = {
+	"@context": "https://schema.org",
+	"@type": "ItemList",
+	name: hub.title,
+	description: hub.description,
+	numberOfItems: features.length,
+	itemListElement: features.map((f, index) => ({
+		"@type": "ListItem",
+		position: index + 1,
+		name: f.name,
+		url: `${siteBase}/features/${f.id}`,
+	})),
+};
+---
+
+<Base title={hub.title} description={hub.description} jsonLd={jsonLd}>
+	<div class="hub-page">
+		<nav class="breadcrumb" aria-label="Breadcrumb">
+			<a href="/" class="bc-link">realitykit</a>
+			<span class="bc-sep">/</span>
+			<span class="bc-current">{hub.shortLabel}</span>
+		</nav>
+
+		<header class="hub-header">
+			<div class="hub-kicker">{hub.kicker}</div>
+			<h1 class="hub-title">{hub.heading}</h1>
+			<p class="hub-desc">{hub.description}</p>
+
+			<nav class="hub-pills" aria-label="Compatibility views">
+				<a href="/" class="hub-pill">all components</a>
+				{
+					PLATFORM_HUBS.map((item) => (
+						<a
+							href={`/platforms/${item.slug}`}
+							class:list={["hub-pill", item.slug === hub.slug && "is-active"]}
+						>
+							{item.shortLabel}
+						</a>
+					))
+				}
+			</nav>
+		</header>
+
+		<div class="hub-count">
+			showing <strong>{features.length}</strong> RealityKit{" "}
+			{features.length === 1 ? "component" : "components"}
+		</div>
+
+		<FeatureGrid features={features} />
+	</div>
+</Base>
+
+<style>
+	.hub-page {
+		max-width: 1200px;
+		margin: 0 auto;
+		padding: 2rem 1.5rem 5rem;
+	}
+
+	.breadcrumb {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.875rem;
+		color: var(--muted);
+		margin-bottom: 1.5rem;
+	}
+
+	.bc-link {
+		color: var(--muted);
+		text-decoration: none;
+	}
+
+	.bc-link:hover {
+		color: var(--text);
+	}
+
+	.bc-sep {
+		color: var(--subtle);
+	}
+
+	.bc-current {
+		color: var(--text);
+	}
+
+	.hub-header {
+		margin-bottom: 1.75rem;
+	}
+
+	.hub-kicker {
+		font-size: 0.85rem;
+		color: var(--muted);
+		margin-bottom: 0.75rem;
+		letter-spacing: 0.02em;
+	}
+
+	.hub-title {
+		font-size: clamp(1.5rem, 3.5vw, 2.25rem);
+		font-weight: 500;
+		letter-spacing: -0.025em;
+		color: var(--text);
+		margin: 0 0 0.75rem;
+	}
+
+	.hub-desc {
+		font-size: 1rem;
+		color: var(--muted);
+		max-width: 66ch;
+		line-height: 1.65;
+		margin: 0 0 1.25rem;
+	}
+
+	.hub-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+
+	.hub-pill {
+		font-size: 0.85rem;
+		color: var(--muted);
+		text-decoration: none;
+		padding: 0.35rem 0.75rem;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--surface);
+		transition: color 0.1s, border-color 0.1s, background 0.1s;
+	}
+
+	.hub-pill:hover,
+	.hub-pill.is-active {
+		color: var(--text);
+		border-color: var(--border-up);
+		background: var(--surface-up);
+	}
+
+	.hub-count {
+		font-size: 0.875rem;
+		color: var(--muted);
+		margin-bottom: 0.75rem;
+	}
+
+	.hub-count strong {
+		color: var(--text);
+		font-weight: 500;
+	}
+</style>

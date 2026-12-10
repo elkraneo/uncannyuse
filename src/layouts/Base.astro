@@ -3,12 +3,14 @@ import "../styles/global.css";
 export interface Props {
 	title?: string;
 	description?: string;
+	jsonLd?: Record<string, unknown> | Record<string, unknown>[];
 }
 const {
-	title = "uncannyuse",
-	description = "Can I use it on Apple platforms? A compatibility reference for RealityKit, ARKit, Metal, and hardware-gated features.",
+	title = "uncannyuse — RealityKit Compatibility for iOS, visionOS & macOS",
+	description = "Can I use it on Apple platforms? RealityKit component compatibility matrix for iOS, iPadOS, visionOS, and macOS — SDK availability, Reality Composer Pro support, and platform exclusives.",
+	jsonLd,
 } = Astro.props;
-const pageTitle = title === "uncannyuse" ? title : `${title} — uncannyuse`;
+const pageTitle = title.toLowerCase().includes("uncannyuse") ? title : `${title} — uncannyuse`;
 const siteUrl = Astro.site?.toString().replace(/\/$/, "") ?? "";
 const canonicalUrl = siteUrl ? `${siteUrl}${Astro.url.pathname}` : Astro.url.pathname;
 const socialImagePath = "/og-image.jpg";
@@ -45,6 +47,14 @@ const socialImageUrl = siteUrl ? `${siteUrl}${socialImagePath}` : socialImagePat
 			defer
 			src="https://analytics.elkraneo.com/script.js"
 			data-website-id="f8316662-eb6c-4cc3-86a8-0ce1fe6f4d7a"></script>
+		{
+			jsonLd && (
+				<script
+					type="application/ld+json"
+					set:html={JSON.stringify(jsonLd)}
+				/>
+			)
+		}
 		<title>{pageTitle}</title>
 	</head>
 	<body>
@@ -111,6 +121,11 @@ const socialImageUrl = siteUrl ? `${siteUrl}${socialImagePath}` : socialImagePat
 						target="_blank"
 						rel="noopener noreferrer"
 						class="footer-credit-link">elkraneo</a
+					> · <a
+						href="https://dunfeyhotel.com"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="footer-credit-link">WWDC as data (Dunfey Hotel)</a
 					>
 				</span>
 			</div>

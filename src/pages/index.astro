@@ -62,11 +62,30 @@ const latestClaims = (await getCollection("rcp-claims"))
 			componentName: feature?.name ?? claim.data.componentId,
 		};
 	});
+const homeJsonLd = [
+	{
+		"@context": "https://schema.org",
+		"@type": "WebSite",
+		name: "uncannyuse",
+		url: "https://uncannyuse.com/",
+		description:
+			"Apple platform compatibility reference for RealityKit components across iOS, iPadOS, visionOS, macOS, and Reality Composer Pro.",
+	},
+	{
+		"@context": "https://schema.org",
+		"@type": "Dataset",
+		name: "Apple RealityKit Component Compatibility Matrix",
+		description: `SDK availability across iOS, visionOS, and macOS plus Reality Composer Pro authoring support for ${features.length} public RealityKit components.`,
+		url: "https://uncannyuse.com/",
+		creator: { "@type": "Person", name: "elkraneo", url: "https://elkraneo.com" },
+	},
+];
 ---
 
 <Base
-	title="uncannyuse"
-	description="Can I use it? Apple platform compatibility for RealityKit, ARKit, Metal, and hardware-gated features."
+	title="uncannyuse — RealityKit Compatibility for iOS, visionOS & macOS"
+	description="Can I use it on Apple platforms? RealityKit component compatibility matrix for iOS, iPadOS, visionOS, and macOS — SDK availability, Reality Composer Pro support, and platform exclusives."
+	jsonLd={homeJsonLd}
 >
 	<!-- ── Hero ─────────────────────────────────── -->
 	<section class="hero">
@@ -93,22 +112,22 @@ const latestClaims = (await getCollection("rcp-claims"))
 					<span class="stat-label">components</span>
 				</div>
 				<div class="stat-divider"></div>
-				<div class="stat">
+				<a class="stat stat-link" href="/platforms/rcp" title="Browse all components in Reality Composer Pro">
 					<span class="stat-num" style="color: var(--rcp)">{totalRcp}</span>
-					<span class="stat-label">in&nbsp;RCP</span>
-				</div>
+					<span class="stat-label">in&nbsp;RCP&nbsp;↗</span>
+				</a>
 				<div class="stat-divider"></div>
-				<div class="stat">
+				<a class="stat stat-link" href="/platforms/visionos-only" title="Browse visionOS-only RealityKit components">
 					<span class="stat-num" style="color: var(--visionos)">{vosOnly}</span>
-					<span class="stat-label">visionOS-only</span>
-				</div>
+					<span class="stat-label">visionOS-only&nbsp;↗</span>
+				</a>
 				<div class="stat-divider"></div>
-				<div class="stat">
+				<a class="stat stat-link" href="/platforms/ios-only" title="Browse iOS-only RealityKit components">
 					<span class="stat-num" style="color: var(--ios)">{iosOnly}</span>
-					<span class="stat-label">iOS-only</span>
-				</div>
+					<span class="stat-label">iOS-only&nbsp;↗</span>
+				</a>
 				<div class="stat-divider"></div>
-				<a class="stat stat-link" href="/?new=27.0" title="Filter to components new in 27.0">
+				<a class="stat stat-link" href="/platforms/new-in-27" title="Browse components new in 27.0">
 					<span class="stat-num" style="color: var(--macos)">{totalNew27}</span>
 					<span class="stat-label">new&nbsp;in&nbsp;27.0&nbsp;↗</span>
 				</a>
@@ -364,18 +383,34 @@ const latestClaims = (await getCollection("rcp-claims"))
 		applyFilter();
 	});
 
+	function trackUmami(event: string, data: Record<string, string | number>) {
+		const u = (window as unknown as { umami?: { track?: (e: string, d?: Record<string, string | number>) => void } }).umami;
+		u?.track?.(event, data);
+	}
+
 	// Category buttons
 	catBtns.forEach((btn) => {
 		btn.addEventListener("click", () => {
-			setActiveCategory(btn.dataset.cat ?? "all");
+			const cat = btn.dataset.cat ?? "all";
+			setActiveCategory(cat);
 			applyFilter();
+			trackUmami("filter_category", { category: cat });
 		});
 	});
 
-	// Search
+	// Search (debounced Umami tracking to spot unmet queries)
+	let searchTimer: number | undefined;
 	search.addEventListener("input", () => {
 		query = search.value.trim().toLowerCase();
 		applyFilter();
+		window.clearTimeout(searchTimer);
+		if (query.length >= 2) {
+			const q = query.slice(0, 64);
+			searchTimer = window.setTimeout(() => {
+				const visible = Number(countNum.textContent ?? "0");
+				trackUmami("feature_search", { query: q, results: visible });
+			}, 900);
+		}
 	});
 
 	// ⌘K focus

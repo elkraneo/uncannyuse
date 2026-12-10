@@ -10,11 +10,17 @@ export async function getStaticPaths() {
 	const features = await getAllFeatures();
 	return features.map((f) => ({
 		params: { slug: f.id },
-		props: { feature: f },
+		props: {
+			feature: f,
+			related: features
+				.filter((other) => other.subcategory === f.subcategory && other.id !== f.id)
+				.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+				.slice(0, 6),
+		},
 	}));
 }
 
-const { feature } = Astro.props as { feature: Feature };
+const { feature, related } = Astro.props as { feature: Feature; related: Feature[] };
 
 const platforms = [
 	{ id: "ios", label: "iOS / iPadOS", color: "#007AFF" },
@@ -397,9 +403,44 @@ for (const note of feature.notes ?? []) {
 function formatClaimDate(date: Date): string {
 	return date.toISOString().slice(0, 10);
 }
+
+function formatPlatformMeta(label: string, sup: Feature["support"]["ios"]): string {
+	return sup.status === "y" && sup.since ? `${label} ${sup.since}+` : `not on ${label}`;
+}
+
+const availabilitySummary = [
+	formatPlatformMeta("iOS", feature.support.ios),
+	formatPlatformMeta("visionOS", feature.support.visionos),
+	formatPlatformMeta("macOS", feature.support.macos),
+	feature.rcp ? "in Reality Composer Pro" : "code-only",
+].join(", ");
+
+const seoTitle = `${feature.name} — RealityKit iOS, visionOS & macOS Support`;
+const seoDescription = `${feature.name} RealityKit availability: ${availabilitySummary}. ${feature.description}`;
+const siteBase = Astro.site?.toString().replace(/\/$/, "") ?? "https://uncannyuse.com";
+const featureJsonLd = [
+	{
+		"@context": "https://schema.org",
+		"@type": "TechArticle",
+		headline: seoTitle,
+		description: seoDescription,
+		url: `${siteBase}${pagePath}`,
+		about: feature.name,
+		author: { "@type": "Person", name: "elkraneo", url: "https://elkraneo.com" },
+	},
+	{
+		"@context": "https://schema.org",
+		"@type": "BreadcrumbList",
+		itemListElement: [
+			{ "@type": "ListItem", position: 1, name: "RealityKit", item: `${siteBase}/` },
+			{ "@type": "ListItem", position: 2, name: feature.subcategory, item: `${siteBase}/?cat=${feature.subcategory}` },
+			{ "@type": "ListItem", position: 3, name: feature.name, item: `${siteBase}${pagePath}` },
+		],
+	},
+];
 ---
 
-<Base title={feature.name} description={feature.description}>
+<Base title={seoTitle} description={seoDescription} jsonLd={featureJsonLd}>
 	<article class="detail">
 		<!-- Breadcrumb -->
 		<nav class="breadcrumb" aria-label="Breadcrumb">
@@ -424,7 +465,7 @@ function formatClaimDate(date: Date): string {
 					{feature.subcategory}
 				</span>
 				<span class="era-tag">
-					{feature.era === "26.0" ? "↑ new in 26.0" : feature.era}
+					{feature.era === "26.0" || feature.era === "27.0" ? `↑ new in ${feature.era}` : feature.era}
 				</span>
 				{feature.rcp && <span class="rcp-tag">✓ RCP</span>}
 			</div>
@@ -745,6 +786,26 @@ function formatClaimDate(date: Date): string {
 				</div>
 			</div>
 		</section>
+
+		{
+			related.length > 0 && (
+				<section class="section related-section">
+					<h2 class="section-label">/// related {feature.subcategory} components</h2>
+					<div class="related-grid">
+						{related.map((item) => (
+							<a href={`/features/${item.id}`} class="related-chip">
+								<span class="related-name">{item.name}</span>
+								<span class="related-meta">
+									{item.support.ios.status === "y" && item.support.ios.since ? `iOS ${item.support.ios.since}` : "no iOS"}
+									{" · "}
+									{item.support.visionos.status === "y" && item.support.visionos.since ? `visionOS ${item.support.visionos.since}` : "no visionOS"}
+								</span>
+							</a>
+						))}
+					</div>
+				</section>
+			)
+		}
 
 		<!-- Footer nav -->
 		<div class="detail-footer">
@@ -1588,5 +1649,44 @@ function formatClaimDate(date: Date): string {
 		color: #8d301a;
 		border-color: color-mix(in srgb, #b4472b 55%, transparent);
 		background: color-mix(in srgb, #b4472b 15%, transparent);
+	}
+
+	.related-section {
+		margin-top: 2rem;
+	}
+
+	.related-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+		gap: 0.65rem;
+	}
+
+	.related-chip {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 0.7rem 0.85rem;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--surface);
+		text-decoration: none;
+		transition: border-color 0.1s, background 0.1s;
+	}
+
+	.related-chip:hover {
+		border-color: var(--border-up);
+		background: var(--surface-up);
+	}
+
+	.related-name {
+		font-size: 0.875rem;
+		font-weight: 500;
+		color: var(--text);
+		overflow-wrap: anywhere;
+	}
+
+	.related-meta {
+		font-size: 0.75rem;
+		color: var(--muted);
 	}
 </style>
